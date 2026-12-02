@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>留白 Blank v0.6.1 — BLANCRAFT</title>
+  <title>留白 Blank v0.7.0 — BLANCRAFT</title>
   <meta name="application-name" content="留白 Blank" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" id="appleStatusBarMeta" />
@@ -25,7 +25,7 @@
       --space-md: 21px;
       --space-lg: 34px;
 
-      /* 高刷（90Hz / 120Hz）物理阻尼曲线：快起稳落，无多余拖尾 */
+      /* 高刷（90Hz / 120Hz）物理阻尼曲线 */
       --ease-silk: cubic-bezier(0.22, 1, 0.36, 1);
       --ease-spring-tactile: cubic-bezier(0.32, 1.28, 0.64, 1);
       --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -45,7 +45,10 @@
       --accent: #5D7A67;
       --accent-soft: rgba(93, 122, 103, 0.16);
       --accent-ripple: rgba(93, 122, 103, 0.28);
-      --dot-empty: rgba(35, 34, 32, 0.14);
+      --heat-1: rgba(93, 122, 103, 0.24);
+      --heat-2: rgba(93, 122, 103, 0.56);
+      --heat-3: #5D7A67;
+      --dot-empty: rgba(35, 34, 32, 0.12);
       --nav-bg: rgba(247, 245, 240, 0.94);
       --nav-pill: #232220;
       --nav-pill-text: #F7F5F0;
@@ -68,7 +71,10 @@
       --accent: #789B84;
       --accent-soft: rgba(120, 155, 132, 0.20);
       --accent-ripple: rgba(120, 155, 132, 0.34);
-      --dot-empty: rgba(231, 227, 217, 0.16);
+      --heat-1: rgba(120, 155, 132, 0.26);
+      --heat-2: rgba(120, 155, 132, 0.58);
+      --heat-3: #789B84;
+      --dot-empty: rgba(231, 227, 217, 0.14);
       --nav-bg: rgba(20, 20, 19, 0.94);
       --nav-pill: #E7E3D9;
       --nav-pill-text: #141413;
@@ -81,12 +87,13 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    /* 仅在切换主题瞬间激活统一颜色过渡，平时零监听负担，保障 90Hz/120Hz 满帧 */
     html.theme-animating,
     html.theme-animating body,
     html.theme-animating .phone-frame,
     html.theme-animating .icon-btn,
     html.theme-animating .habit-card,
+    html.theme-animating .heatmap-panel,
+    html.theme-animating .hm-cell,
     html.theme-animating .check-btn,
     html.theme-animating .check-ink-fill,
     html.theme-animating .week-dot,
@@ -134,10 +141,9 @@
     }
 
     .font-serif-sc {
-      font-family: 'Noto Serif SC', Georgia, serif;
+      font-family: 'Noto Serif SC', "Songti SC", "STSong", Georgia, serif;
     }
 
-    /* Mobile-First 容器 */
     .phone-frame {
       width: 100%;
       max-width: 430px;
@@ -195,7 +201,7 @@
     .top-actions {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 9px;
     }
 
     .icon-btn {
@@ -212,8 +218,18 @@
       cursor: pointer;
       font-size: 17px;
       line-height: 1;
-      transition: transform 0.18s var(--ease-spring-tactile);
+      transition:
+        transform 0.18s var(--ease-spring-tactile),
+        background-color 0.2s var(--ease-silk),
+        border-color 0.2s var(--ease-silk),
+        color 0.2s var(--ease-silk);
       box-shadow: var(--shadow-card);
+    }
+
+    .icon-btn.is-active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
     }
 
     @media (hover: hover) {
@@ -226,7 +242,7 @@
       transform: scale3d(0.90, 0.90, 1);
     }
 
-    /* 纯合成器双态日夜图标：完整半周旋转（180deg）+ 阻尼缩放回弹 */
+    /* 日夜双态平滑旋转图标 */
     .theme-icon-stack {
       position: relative;
       width: 18px;
@@ -271,7 +287,7 @@
 
     /* 页面标题区 */
     .page-header {
-      padding: var(--space-xs) var(--space-md) var(--space-md);
+      padding: var(--space-xs) 0 var(--space-md);
     }
 
     .page-title {
@@ -287,7 +303,7 @@
       font-size: 13.5px;
       line-height: var(--phi);
       color: var(--text-secondary);
-      max-width: 32ch;
+      max-width: 34ch;
     }
 
     /* 主内容滚动区 */
@@ -295,6 +311,7 @@
       flex: 1;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
       padding: 0 var(--space-md) 124px;
       scrollbar-width: none;
     }
@@ -321,7 +338,6 @@
       }
     }
 
-    /* 首次加载交错呼吸入场（仅首屏触发，切 Tab 不重复重播） */
     @keyframes cardStaggerIn {
       from {
         opacity: 0;
@@ -338,7 +354,223 @@
       animation-delay: calc(var(--stagger-index, 0) * 24ms);
     }
 
-    /* 习惯卡片（布局隔离 + 合成器级位移） */
+    /* ==========================================
+       月度节律热力图面板（克制宣纸墨点风格）
+       ========================================== */
+    .heatmap-drawer {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      margin-bottom: 0;
+      transition:
+        grid-template-rows 0.34s var(--ease-out-expo),
+        opacity 0.24s var(--ease-silk),
+        margin-bottom 0.34s var(--ease-out-expo);
+    }
+
+    .heatmap-drawer.open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+      margin-bottom: 18px;
+    }
+
+    .heatmap-drawer-inner {
+      overflow: hidden;
+    }
+
+    .heatmap-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: 20px;
+      padding: 16px 17px 15px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .heatmap-panel.in-modal {
+      background: var(--bg-subtle);
+      box-shadow: none;
+      margin-bottom: 16px;
+    }
+
+    .hm-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+
+    .hm-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hm-arrow {
+      width: 26px;
+      height: 26px;
+      border-radius: 999px;
+      border: 1px solid var(--border-hairline);
+      background: transparent;
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 12px;
+      transition: background-color 0.15s ease, transform 0.14s var(--ease-spring-tactile);
+    }
+
+    .hm-arrow:active {
+      transform: scale3d(0.9, 0.9, 1);
+    }
+
+    .hm-month-label {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--text-primary);
+      min-width: 78px;
+      text-align: center;
+      letter-spacing: 0.02em;
+    }
+
+    .hm-stat {
+      font-size: 12px;
+      color: var(--text-secondary);
+      background: var(--bg-subtle);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .heatmap-panel.in-modal .hm-stat {
+      background: var(--bg-card);
+    }
+
+    .hm-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      margin-bottom: 6px;
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .hm-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+
+    .hm-cell {
+      aspect-ratio: 1;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11.5px;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-secondary);
+      background: var(--bg-subtle);
+      position: relative;
+      cursor: pointer;
+      user-select: none;
+      transition:
+        transform 0.16s var(--ease-spring-tactile),
+        background-color 0.22s var(--ease-silk),
+        color 0.22s var(--ease-silk);
+    }
+
+    .heatmap-panel.in-modal .hm-cell {
+      background: var(--bg-card);
+    }
+
+    .hm-cell.empty {
+      background: transparent !important;
+      cursor: default;
+      pointer-events: none;
+    }
+
+    .hm-cell.future {
+      opacity: 0.42;
+    }
+
+    .hm-cell:not(.empty):active {
+      transform: scale3d(0.9, 0.9, 1);
+    }
+
+    /* 热力阶梯：青苔绿渐次晕染 */
+    .hm-cell.lv-1 {
+      background: var(--heat-1) !important;
+      color: var(--text-primary);
+    }
+
+    .hm-cell.lv-2 {
+      background: var(--heat-2) !important;
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    .hm-cell.lv-3 {
+      background: var(--heat-3) !important;
+      color: #FCFBF8;
+      font-weight: 500;
+    }
+
+    html[data-theme="dark"] .hm-cell.lv-3 {
+      color: #141413;
+    }
+
+    .hm-cell.is-today {
+      box-shadow: inset 0 0 0 1.5px var(--accent);
+    }
+
+    .hm-cell.is-today.lv-3 {
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    .hm-cell.is-selected {
+      box-shadow: 0 0 0 2px var(--text-primary);
+    }
+
+    .hm-foot {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .hm-day-detail {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--text-secondary);
+    }
+
+    .hm-legend {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .hm-legend-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 3px;
+      background: var(--bg-subtle);
+    }
+
+    .hm-legend-dot.l1 { background: var(--heat-1); }
+    .hm-legend-dot.l2 { background: var(--heat-2); }
+    .hm-legend-dot.l3 { background: var(--heat-3); }
+
+    /* 习惯卡片 */
     .habit-list {
       display: flex;
       flex-direction: column;
@@ -380,7 +612,6 @@
       flex: 1;
     }
 
-    /* 打卡圆圈：宣纸墨滴晕染 + SVG 笔画绘制 */
     .check-btn {
       position: relative;
       width: 30px;
@@ -509,7 +740,6 @@
       color: var(--text-muted);
     }
 
-    /* 自然周节律圆点 */
     .week-dots {
       display: flex;
       align-items: center;
@@ -688,7 +918,8 @@
       margin-bottom: 8px;
     }
 
-    .journal-del {
+    .journal-del,
+    .journal-edit {
       border: none;
       background: transparent;
       color: var(--text-muted);
@@ -703,13 +934,15 @@
     }
 
     @media (hover: hover) {
-      .journal-del:hover {
+      .journal-del:hover,
+      .journal-edit:hover {
         color: var(--text-primary);
         background: var(--bg-subtle);
       }
     }
 
-    .journal-del:active {
+    .journal-del:active,
+    .journal-edit:active {
       transform: scale3d(0.92, 0.92, 1);
     }
 
@@ -720,6 +953,18 @@
       color: var(--text-primary);
       white-space: pre-wrap;
       word-break: break-word;
+      user-select: text;
+      -webkit-user-select: text;
+      cursor: text;
+    }
+
+    .journal-item.editing {
+      border-color: var(--accent);
+    }
+
+    .journal-hint-cancel {
+      color: var(--accent);
+      cursor: pointer;
     }
 
     /* “我”模块 */
@@ -789,7 +1034,6 @@
       color: #E07A6D;
     }
 
-    /* BLANCRAFT 品牌落款 */
     .studio-signoff {
       margin-top: 28px;
       padding: 8px 0;
@@ -815,7 +1059,7 @@
       font-weight: 500;
     }
 
-    /* 底部悬浮三段式胶囊导航：日常｜日记｜我 */
+    /* 底部悬浮三段式胶囊导航 */
     .bottom-dock {
       position: sticky;
       bottom: 0;
@@ -889,7 +1133,6 @@
       color: var(--nav-pill-text);
     }
 
-    /* 轻量级状态提示条 */
     .toast-bar {
       position: fixed;
       left: 50%;
@@ -915,7 +1158,7 @@
       transform: translate3d(-50%, 0, 0) scale3d(1, 1, 1);
     }
 
-    /* 纸片浮起弹窗动效 */
+    /* 纸片浮起弹窗 */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -960,10 +1203,29 @@
       opacity: 1;
     }
 
+    .detail-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .detail-sub {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
     .modal-title {
       margin: 0 0 14px;
       font-size: 16.5px;
       font-weight: 600;
+    }
+
+    .detail-header .modal-title {
+      margin: 0;
+      font-size: 18px;
     }
 
     .modal-desc {
@@ -1055,6 +1317,14 @@
         <span id="todayLabel"></span>
       </div>
       <div class="top-actions">
+        <button type="button" class="icon-btn" id="heatmapToggleBtn" title="月度节律热力图" aria-label="月度节律热力图" aria-expanded="false">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+            <rect x="2" y="2.5" width="4.5" height="4.5" rx="1.2"/>
+            <rect x="9.5" y="2.5" width="4.5" height="4.5" rx="1.2"/>
+            <rect x="2" y="9.5" width="4.5" height="4.5" rx="1.2"/>
+            <rect x="9.5" y="9.5" width="4.5" height="4.5" rx="1.2"/>
+          </svg>
+        </button>
         <button type="button" class="icon-btn" id="addHabitTopBtn" title="添加习惯" aria-label="添加习惯">+</button>
         <button type="button" class="icon-btn" id="themeToggleBtn" title="切换昼夜模式" aria-label="切换昼夜模式">
           <span class="theme-icon-stack" aria-hidden="true">
@@ -1069,9 +1339,17 @@
       <!-- 视图 1：日常 -->
       <section class="view active" id="view-daily">
         <div class="page-header">
-          <h1 class="page-title font-serif-sc">习惯</h1>
+          <h1 class="page-title font-serif-sc">日常</h1>
           <p class="page-subtitle">人在一个不断尝试改变你的世界里仍能坚持自我，就是最大的成就。</p>
         </div>
+
+        <!-- 可折叠月度节律热力图面板 -->
+        <div class="heatmap-drawer" id="globalHeatmapDrawer">
+          <div class="heatmap-drawer-inner">
+            <div class="heatmap-panel" id="globalHeatmapHost"></div>
+          </div>
+        </div>
+
         <div class="habit-list" id="habitList"></div>
       </section>
 
@@ -1079,7 +1357,7 @@
       <section class="view" id="view-journal">
         <div class="page-header">
           <h1 class="page-title font-serif-sc">日记</h1>
-          <p class="page-subtitle">真心话。</p>
+          <p class="page-subtitle" id="journalQuote">记录微小的日常，它们终将连成生命的脉络。</p>
         </div>
         <div class="journal-composer">
           <textarea
@@ -1098,20 +1376,21 @@
       <!-- 视图 3：我 -->
       <section class="view" id="view-me">
         <div class="page-header">
-          <h1 class="page-title font-serif-sc">id</h1>
-          <p class="page-subtitle">涵哥牛逼666</p>
+          <h1 class="page-title font-serif-sc">我</h1>
+          <p class="page-subtitle">少即是多，留白生光。</p>
         </div>
         <div class="profile-card">
           <div class="setting-row">
             <div>
               <div class="setting-label">主屏幕应用 (PWA)</div>
-              <div class="setting-desc" id="pwaStatusDesc">支持添加到主屏幕与断网离线使用</div>
+              <div class="setting-desc" id="pwaStatusDesc">支持添加到主屏幕与离线使用</div>
             </div>
             <button type="button" class="ghost-btn" id="installPwaBtn">安装指南</button>
           </div>
           <div class="setting-row">
             <div>
               <div class="setting-label">昼夜外观</div>
+              <div class="setting-desc">温润纸感与深邃夜读切换</div>
             </div>
             <button type="button" class="ghost-btn" id="meThemeBtn">切换</button>
           </div>
@@ -1138,12 +1417,12 @@
             <path d="M12 21L9.5 14.5L3 14.5" />
             <path d="M3 12L9.5 9.5L9.5 3" />
           </svg>
-          <span class="studio-name">CRAFTED BY BLANCRAFT · v0.6.1</span>
+          <span class="studio-name">CRAFTED BY BLANCRAFT · v0.7.0</span>
         </footer>
       </section>
     </main>
 
-    <!-- 底部悬浮三段式胶囊导航：日常｜日记｜我 -->
+    <!-- 底部悬浮三段式胶囊导航 -->
     <nav class="bottom-dock" aria-label="主导航">
       <div class="tab-bar" id="tabBar">
         <div class="tab-slider" id="tabSlider"></div>
@@ -1154,8 +1433,26 @@
     </nav>
   </div>
 
-  <!-- 轻提示条 -->
   <div class="toast-bar" id="toastBar" role="status" aria-live="polite"></div>
+
+  <!-- 单个习惯月度节律详情抽屉 -->
+  <div class="modal-backdrop" id="habitDetailModal">
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="detailHabitTitle">
+      <div class="detail-header">
+        <div>
+          <h2 class="modal-title font-serif-sc" id="detailHabitTitle">习惯详情</h2>
+          <div class="detail-sub" id="detailHabitFreq">每天</div>
+        </div>
+        <button type="button" class="ghost-btn" id="editFromDetailBtn">编辑</button>
+      </div>
+      <div class="heatmap-panel in-modal" id="habitDetailHeatmapHost"></div>
+      <div class="modal-actions">
+        <div class="modal-right">
+          <button type="button" class="primary-btn" id="closeDetailModalBtn">完成</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- 新建/编辑习惯弹窗 -->
   <div class="modal-backdrop" id="habitModal">
@@ -1183,13 +1480,13 @@
     </div>
   </div>
 
-  <!-- 添加到主屏幕指引弹窗 -->
+  <!-- 安装指引弹窗 -->
   <div class="modal-backdrop" id="pwaGuideModal">
     <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="pwaGuideTitle">
       <h2 class="modal-title" id="pwaGuideTitle">安装到手机主屏幕</h2>
-      <p class="modal-desc" id="pwaGuideDesc">
+      <p class="modal-desc">
         <strong>iOS Safari：</strong>点击底部栏中间的「分享」图标，向上滑动选择「添加到主屏幕」。<br><br>
-        <strong>Android / Chrome / Edge：</strong>点击浏览器右上角菜单，选择「安装应用」或「添加到主屏幕」，即可全屏无地址栏离线运行。
+        <strong>Android / Chrome / Edge：</strong>点击浏览器右上角菜单，选择「安装应用」或「添加到主屏幕」，即可全屏无地址栏运行。
       </p>
       <div class="modal-actions">
         <div class="modal-right">
@@ -1199,7 +1496,7 @@
     </div>
   </div>
 
-  <!-- 清空数据自定义确认弹窗 -->
+  <!-- 清空数据確認弹窗 -->
   <div class="modal-backdrop" id="confirmResetModal">
     <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
       <h2 class="modal-title" id="resetModalTitle">清空全部本地数据</h2>
@@ -1217,20 +1514,14 @@
     (() => {
       "use strict";
 
-      /* 1. 硬件微震动触觉反馈模块 */
+      /* 1. 硬件微震动触觉反馈 */
       const Haptics = {
-        tap() {
-          if (navigator.vibrate) navigator.vibrate(6);
-        },
-        check() {
-          if (navigator.vibrate) navigator.vibrate(12);
-        },
-        soft() {
-          if (navigator.vibrate) navigator.vibrate(4);
-        }
+        tap() { if (navigator.vibrate) navigator.vibrate(6); },
+        check() { if (navigator.vibrate) navigator.vibrate(12); },
+        soft() { if (navigator.vibrate) navigator.vibrate(4); }
       };
 
-      /* 2. 日期与自然周计算模块 */
+      /* 2. 日期与月度网格计算 */
       const DateUtils = {
         weekNames: ["周日", "周一", "周二", "周三", "周四", "周五", "周六"],
 
@@ -1266,6 +1557,26 @@
           return `${m}月${day}日 ${hh}:${mm}`;
         },
 
+        getMonthMatrix(year, month) {
+          const firstDay = new Date(year, month, 1);
+          const daysInMonth = new Date(year, month + 1, 0).getDate();
+          // 转换为周一为第一列 (0=周一 ... 6=周日)
+          const startOffset = (firstDay.getDay() + 6) % 7;
+          const cells = [];
+          for (let i = 0; i < startOffset; i++) {
+            cells.push(null);
+          }
+          for (let day = 1; day <= daysInMonth; day++) {
+            const dateObj = new Date(year, month, day);
+            cells.push({
+              day,
+              date: dateObj,
+              key: this.formatKey(dateObj)
+            });
+          }
+          return { year, month, daysInMonth, cells };
+        },
+
         getTodayContext() {
           const now = new Date();
           const todayKey = this.formatKey(now);
@@ -1282,6 +1593,7 @@
           }
           return {
             now,
+            todayStart: this.startOfDay(now),
             todayKey,
             chineseDate: this.formatChinese(now),
             weekDates
@@ -1289,7 +1601,7 @@
         }
       };
 
-      /* 3. 单一状态源与持久化（保持 blank_app_v1 兼容） */
+      /* 3. 单一状态源与持久化 */
       const Store = {
         KEY: "blank_app_v1",
         state: {
@@ -1354,27 +1666,33 @@
         },
 
         rubberBand(value, min, max, resistance = 0.22) {
-          if (value < min) {
-            return min + (value - min) * resistance;
-          }
-          if (value > max) {
-            return max + (value - max) * resistance;
-          }
+          if (value < min) return min + (value - min) * resistance;
+          if (value > max) return max + (value - max) * resistance;
           return value;
         }
       };
 
-      /* 5. UI 控制器与零重建局部更新引擎 */
+      /* 5. UI 控制器与热力图渲染引擎 */
       const UI = {
         els: {},
         currentTabIndex: 0,
         tabs: ["daily", "journal", "me"],
         editingHabitId: null,
+        detailHabitId: null,
+        editingJournalId: null,
         selectedFreq: "daily",
         toastTimer: null,
         focusTimer: null,
         themeAnimTimer: null,
         cachedDateCtx: DateUtils.getTodayContext(),
+
+        // 热力图状态
+        isGlobalHeatmapOpen: false,
+        globalHmYear: new Date().getFullYear(),
+        globalHmMonth: new Date().getMonth(),
+        globalHmSelectedKey: DateUtils.formatKey(new Date()),
+        detailHmYear: new Date().getFullYear(),
+        detailHmMonth: new Date().getMonth(),
 
         init() {
           this.els = {
@@ -1392,13 +1710,19 @@
             modalTitle: document.getElementById("modalTitle"),
             habitNameInput: document.getElementById("habitNameInput"),
             deleteHabitBtn: document.getElementById("deleteHabitBtn"),
-            confirmResetModal: document.getElementById("confirmResetModal")
+            confirmResetModal: document.getElementById("confirmResetModal"),
+            globalHeatmapDrawer: document.getElementById("globalHeatmapDrawer"),
+            globalHeatmapHost: document.getElementById("globalHeatmapHost"),
+            heatmapToggleBtn: document.getElementById("heatmapToggleBtn"),
+            habitDetailModal: document.getElementById("habitDetailModal"),
+            habitDetailHeatmapHost: document.getElementById("habitDetailHeatmapHost")
           };
 
           this.applyTheme();
           this.syncDateHeader();
           this.renderHabits(true);
           this.renderJournals(true);
+          this.renderGlobalHeatmap();
           this.bindEvents();
         },
 
@@ -1429,7 +1753,9 @@
         syncDateHeader() {
           this.cachedDateCtx = DateUtils.getTodayContext();
           this.els.todayLabel.textContent = this.cachedDateCtx.chineseDate;
-          this.els.journalHint.textContent = this.cachedDateCtx.chineseDate;
+          if (!this.editingJournalId) {
+            this.els.journalHint.textContent = this.cachedDateCtx.chineseDate;
+          }
         },
 
         applyTheme() {
@@ -1441,7 +1767,157 @@
           if (appleStatusMeta) appleStatusMeta.setAttribute("content", isDark ? "black-translucent" : "default");
         },
 
-        /* 自然周圆点 HTML 构建（仅渲染创建日到本周日的圆点） */
+        /* ==========================================
+           月度热力图通用构建器（支持全局与单习惯双模式）
+           ========================================== */
+        renderHeatmapHTML({ year, month, singleHabit = null, selectedKey = null, scope = "global" }) {
+          const { year: y, month: m, daysInMonth, cells } = DateUtils.getMonthMatrix(year, month);
+          const { todayKey, todayStart } = this.cachedDateCtx;
+          const totalHabits = Store.state.habits.length;
+
+          let completedDaysCount = 0;
+          let totalCheckinsCount = 0;
+
+          const cellsHTML = cells.map((cell) => {
+            if (!cell) return `<div class="hm-cell empty"></div>`;
+
+            const isToday = cell.key === todayKey;
+            const isFuture = cell.date > todayStart;
+            const isSelected = selectedKey === cell.key;
+            let level = 0;
+
+            if (singleHabit) {
+              const done = Boolean(singleHabit.logs && singleHabit.logs[cell.key]);
+              if (done) {
+                level = 3;
+                completedDaysCount++;
+              }
+            } else if (totalHabits > 0) {
+              let doneCount = 0;
+              for (let i = 0; i < totalHabits; i++) {
+                if (Store.state.habits[i].logs && Store.state.habits[i].logs[cell.key]) {
+                  doneCount++;
+                }
+              }
+              totalCheckinsCount += doneCount;
+              if (doneCount > 0) {
+                completedDaysCount++;
+                const ratio = doneCount / totalHabits;
+                if (ratio >= 0.8) level = 3;
+                else if (ratio >= 0.4) level = 2;
+                else level = 1;
+              }
+            }
+
+            const cls = [
+              "hm-cell",
+              level > 0 ? `lv-${level}` : "",
+              isToday ? "is-today" : "",
+              isFuture ? "future" : "",
+              isSelected ? "is-selected" : ""
+            ].filter(Boolean).join(" ");
+
+            return `<div class="${cls}" data-hm-scope="${scope}" data-hm-key="${cell.key}">${cell.day}</div>`;
+          }).join("");
+
+          const statText = singleHabit
+            ? `本月完成 ${completedDaysCount} / ${daysInMonth} 天`
+            : `留痕 ${completedDaysCount} 天 · 累计 ${totalCheckinsCount} 次`;
+
+          let footLeftText = "轻点日期查看当日记录";
+          if (singleHabit) {
+            footLeftText = completedDaysCount > 0 ? `完成率 ${Math.round((completedDaysCount / daysInMonth) * 100)}%` : "静待第一笔墨迹";
+          } else if (selectedKey) {
+            const [, sm, sd] = selectedKey.split("-");
+            const doneNames = Store.state.habits
+              .filter((h) => h.logs && h.logs[selectedKey])
+              .map((h) => h.name);
+            footLeftText = doneNames.length
+              ? `${Number(sm)}月${Number(sd)}日：${doneNames.join("、")}`
+              : `${Number(sm)}月${Number(sd)}日：暂无完成记录`;
+          }
+
+          return `
+            <div class="hm-head">
+              <div class="hm-nav">
+                <button type="button" class="hm-arrow" data-hm-nav="${scope}:prev" aria-label="上个月">‹</button>
+                <span class="hm-month-label">${y}年${m + 1}月</span>
+                <button type="button" class="hm-arrow" data-hm-nav="${scope}:next" aria-label="下个月">›</button>
+              </div>
+              <span class="hm-stat">${statText}</span>
+            </div>
+            <div class="hm-weekdays">
+              <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+            </div>
+            <div class="hm-grid">${cellsHTML}</div>
+            <div class="hm-foot">
+              <span class="hm-day-detail">${this.escapeHtml(footLeftText)}</span>
+              ${singleHabit ? "" : `
+                <div class="hm-legend" aria-hidden="true">
+                  <span>少</span>
+                  <span class="hm-legend-dot"></span>
+                  <span class="hm-legend-dot l1"></span>
+                  <span class="hm-legend-dot l2"></span>
+                  <span class="hm-legend-dot l3"></span>
+                  <span>多</span>
+                </div>
+              `}
+            </div>
+          `;
+        },
+
+        renderGlobalHeatmap() {
+          if (!this.els.globalHeatmapHost) return;
+          this.els.globalHeatmapHost.innerHTML = this.renderHeatmapHTML({
+            year: this.globalHmYear,
+            month: this.globalHmMonth,
+            selectedKey: this.globalHmSelectedKey,
+            scope: "global"
+          });
+        },
+
+        renderDetailHeatmap() {
+          if (!this.detailHabitId || !this.els.habitDetailHeatmapHost) return;
+          const habit = Store.state.habits.find((h) => h.id === this.detailHabitId);
+          if (!habit) return;
+          this.els.habitDetailHeatmapHost.innerHTML = this.renderHeatmapHTML({
+            year: this.detailHmYear,
+            month: this.detailHmMonth,
+            singleHabit: habit,
+            scope: "detail"
+          });
+        },
+
+        toggleGlobalHeatmap() {
+          this.isGlobalHeatmapOpen = !this.isGlobalHeatmapOpen;
+          Haptics.tap();
+          this.els.globalHeatmapDrawer.classList.toggle("open", this.isGlobalHeatmapOpen);
+          this.els.heatmapToggleBtn.classList.toggle("is-active", this.isGlobalHeatmapOpen);
+          this.els.heatmapToggleBtn.setAttribute("aria-expanded", String(this.isGlobalHeatmapOpen));
+          if (this.isGlobalHeatmapOpen) {
+            this.renderGlobalHeatmap();
+          }
+        },
+
+        openHabitDetailModal(habitId) {
+          const habit = Store.state.habits.find((h) => h.id === habitId);
+          if (!habit) return;
+          Haptics.tap();
+          this.detailHabitId = habitId;
+          this.detailHmYear = this.cachedDateCtx.now.getFullYear();
+          this.detailHmMonth = this.cachedDateCtx.now.getMonth();
+          document.getElementById("detailHabitTitle").textContent = habit.name;
+          document.getElementById("detailHabitFreq").textContent = `${this.freqLabel(habit.freq)} · 月度节律`;
+          this.renderDetailHeatmap();
+          this.els.habitDetailModal.classList.add("open");
+        },
+
+        closeHabitDetailModal() {
+          this.els.habitDetailModal.classList.remove("open");
+          this.detailHabitId = null;
+        },
+
+        /* 自然周圆点 HTML 构建 */
         buildWeekDotsHTML(habit) {
           const { weekDates } = this.cachedDateCtx;
           const createdDate = habit.createdAt
@@ -1494,7 +1970,7 @@
                       <path class="check-path" d="M2.5 7.3L5.6 10.4L11.6 3.8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
                   </button>
-                  <div class="habit-info" data-action="edit">
+                  <div class="habit-info" data-action="detail">
                     <div class="habit-name">${this.escapeHtml(habit.name)}</div>
                     <div class="habit-freq">${this.freqLabel(habit.freq)}</div>
                   </div>
@@ -1505,7 +1981,6 @@
           }).join("");
         },
 
-        /* 原地差量更新打卡状态：零 DOM 重建 */
         toggleHabitInPlace(habitId) {
           const habit = Store.state.habits.find((h) => h.id === habitId);
           if (!habit) return;
@@ -1523,6 +1998,10 @@
           }
           Store.save();
 
+          if (this.isGlobalHeatmapOpen) {
+            this.renderGlobalHeatmap();
+          }
+
           const card = this.els.habitList.querySelector(`.habit-card[data-id="${habitId}"]`);
           if (!card) {
             this.renderHabits(false);
@@ -1537,9 +2016,7 @@
             checkBtn.setAttribute("aria-label", willComplete ? "取消完成" : "完成打卡");
             checkBtn.classList.remove("just-checked");
             if (willComplete) {
-              requestAnimationFrame(() => {
-                checkBtn.classList.add("just-checked");
-              });
+              requestAnimationFrame(() => checkBtn.classList.add("just-checked"));
             }
           }
 
@@ -1547,9 +2024,7 @@
             todayDot.classList.toggle("filled", willComplete);
             todayDot.classList.remove("pulse-dot");
             if (willComplete) {
-              requestAnimationFrame(() => {
-                todayDot.classList.add("pulse-dot");
-              });
+              requestAnimationFrame(() => todayDot.classList.add("pulse-dot"));
             }
           }
         },
@@ -1571,10 +2046,13 @@
               ? ` style="--stagger-index: ${Math.min(idx, 10)};"`
               : "";
             return `
-              <article class="journal-item${animateStagger ? " stagger-item" : ""}" data-id="${item.id}"${staggerAttr}>
+              <article class="journal-item${animateStagger ? " stagger-item" : ""}${this.editingJournalId === item.id ? " editing" : ""}" data-id="${item.id}"${staggerAttr}>
                 <div class="journal-item-head">
-                  <span>${DateUtils.formatTimeStamp(item.createdAt)}</span>
-                  <button type="button" class="journal-del" data-action="delete-journal" data-id="${item.id}">删除</button>
+                  <span>${DateUtils.formatTimeStamp(item.createdAt)}${item.editedAt ? " · 已编辑" : ""}</span>
+                  <span>
+                    <button type="button" class="journal-edit" data-action="edit-journal" data-id="${item.id}">编辑</button>
+                    <button type="button" class="journal-del" data-action="delete-journal" data-id="${item.id}">删除</button>
+                  </span>
                 </div>
                 <p class="journal-content">${this.escapeHtml(item.content)}</p>
               </article>
@@ -1602,7 +2080,10 @@
 
           this.els.scrollArea.scrollTop = 0;
 
-          if (tab === "daily") this.renderHabits(false);
+          if (tab === "daily") {
+            this.renderHabits(false);
+            if (this.isGlobalHeatmapOpen) this.renderGlobalHeatmap();
+          }
           if (tab === "journal") this.renderJournals(false);
         },
 
@@ -1674,6 +2155,7 @@
 
           Store.save();
           this.renderHabits(false);
+          if (this.isGlobalHeatmapOpen) this.renderGlobalHeatmap();
           Motion.playFlip(this.els.habitList, ".habit-card", firstRects);
           this.closeHabitModal();
         },
@@ -1684,10 +2166,50 @@
           Store.state.habits = Store.state.habits.filter((h) => h.id !== this.editingHabitId);
           Store.save();
           this.renderHabits(false);
+          if (this.isGlobalHeatmapOpen) this.renderGlobalHeatmap();
           Motion.playFlip(this.els.habitList, ".habit-card", firstRects);
           this.closeHabitModal();
           Haptics.soft();
           this.showToast("习惯已删除");
+        },
+
+        setComposerMode() {
+          const saveBtn = document.getElementById("saveJournalBtn");
+          if (this.editingJournalId) {
+            saveBtn.textContent = "保存修改";
+            this.els.journalHint.textContent = "正在编辑 · 轻点取消";
+            this.els.journalHint.classList.add("journal-hint-cancel");
+          } else {
+            saveBtn.textContent = "记下";
+            this.els.journalHint.textContent = this.cachedDateCtx.chineseDate;
+            this.els.journalHint.classList.remove("journal-hint-cancel");
+          }
+        },
+
+        startEditJournal(id) {
+          const entry = Store.state.journals.find((j) => j.id === id);
+          if (!entry) return;
+          Haptics.tap();
+          this.editingJournalId = id;
+          this.els.journalInput.value = entry.content;
+          this.autoGrowTextarea(this.els.journalInput);
+          this.setComposerMode();
+          this.renderJournals(false);
+          this.els.scrollArea.scrollTop = 0;
+          clearTimeout(this.focusTimer);
+          this.focusTimer = setTimeout(() => {
+            this.els.journalInput.focus({ preventScroll: true });
+          }, 220);
+        },
+
+        cancelEditJournal() {
+          if (!this.editingJournalId) return;
+          this.editingJournalId = null;
+          this.els.journalInput.value = "";
+          this.els.journalInput.style.height = "auto";
+          this.setComposerMode();
+          this.renderJournals(false);
+          Haptics.soft();
         },
 
         saveJournalEntry() {
@@ -1695,6 +2217,23 @@
           const content = textarea.value.trim();
           if (!content) {
             textarea.focus();
+            return;
+          }
+
+          if (this.editingJournalId) {
+            const entry = Store.state.journals.find((j) => j.id === this.editingJournalId);
+            if (entry) {
+              entry.content = content;
+              entry.editedAt = Date.now();
+              Store.save();
+              this.renderJournals(false);
+              this.showToast("日记已更新");
+            }
+            this.editingJournalId = null;
+            textarea.value = "";
+            textarea.style.height = "auto";
+            this.setComposerMode();
+            Haptics.check();
             return;
           }
 
@@ -1721,6 +2260,53 @@
         },
 
         bindEvents() {
+          /* 热力图开关与月份切换/日期点击委托 */
+          this.els.heatmapToggleBtn.addEventListener("click", () => {
+            if (this.currentTabIndex !== 0) {
+              this.switchTab(0, false);
+            }
+            this.toggleGlobalHeatmap();
+          });
+
+          document.addEventListener("click", (e) => {
+            const navBtn = e.target.closest("[data-hm-nav]");
+            if (navBtn) {
+              Haptics.soft();
+              const [scope, dir] = navBtn.dataset.hmNav.split(":");
+              const delta = dir === "prev" ? -1 : 1;
+              if (scope === "global") {
+                const d = new Date(this.globalHmYear, this.globalHmMonth + delta, 1);
+                this.globalHmYear = d.getFullYear();
+                this.globalHmMonth = d.getMonth();
+                this.renderGlobalHeatmap();
+              } else if (scope === "detail") {
+                const d = new Date(this.detailHmYear, this.detailHmMonth + delta, 1);
+                this.detailHmYear = d.getFullYear();
+                this.detailHmMonth = d.getMonth();
+                this.renderDetailHeatmap();
+              }
+              return;
+            }
+
+            const cellEl = e.target.closest("[data-hm-key]");
+            if (cellEl && cellEl.dataset.hmScope === "global") {
+              Haptics.soft();
+              this.globalHmSelectedKey = cellEl.dataset.hmKey;
+              this.renderGlobalHeatmap();
+            }
+          });
+
+          /* 习惯详情抽屉控制 */
+          document.getElementById("closeDetailModalBtn").addEventListener("click", () => this.closeHabitDetailModal());
+          this.els.habitDetailModal.addEventListener("click", (e) => {
+            if (e.target === this.els.habitDetailModal) this.closeHabitDetailModal();
+          });
+          document.getElementById("editFromDetailBtn").addEventListener("click", () => {
+            const targetId = this.detailHabitId;
+            this.closeHabitDetailModal();
+            if (targetId) this.openHabitModal(targetId);
+          });
+
           /* 习惯列表事件委托 */
           this.els.habitList.addEventListener("click", (e) => {
             const actionEl = e.target.closest("[data-action]");
@@ -1738,18 +2324,28 @@
 
             if (action === "toggle") {
               this.toggleHabitInPlace(habitId);
-            } else if (action === "edit") {
-              this.openHabitModal(habitId);
+            } else if (action === "detail") {
+              this.openHabitDetailModal(habitId);
             }
           });
 
-          /* 日记列表事件委托 + FLIP 平滑重排 */
+          /* 日记列表事件委托 */
           this.els.journalList.addEventListener("click", (e) => {
-            const delBtn = e.target.closest('[data-action="delete-journal"]');
-            if (!delBtn) return;
-            const id = delBtn.dataset.id;
-            const card = delBtn.closest(".journal-item");
+            const actionEl = e.target.closest("[data-action]");
+            if (!actionEl) return;
+            const action = actionEl.dataset.action;
+            const id = actionEl.dataset.id;
+            const card = actionEl.closest(".journal-item");
+
+            if (action === "edit-journal") {
+              if (!card || card.classList.contains("removing")) return;
+              this.startEditJournal(id);
+              return;
+            }
+
+            if (action !== "delete-journal") return;
             if (!card || card.classList.contains("removing")) return;
+            if (this.editingJournalId === id) this.cancelEditJournal();
 
             Haptics.soft();
             card.classList.add("removing");
@@ -1763,7 +2359,7 @@
             }, 190);
           });
 
-          /* 顶部按钮：克制安静的昼夜渐隐切换 */
+          /* 顶部按钮 */
           document.getElementById("addHabitTopBtn").addEventListener("click", () => this.openHabitModal());
           const handleThemeToggle = () => {
             document.documentElement.classList.add("theme-animating");
@@ -1779,7 +2375,7 @@
           document.getElementById("themeToggleBtn").addEventListener("click", handleThemeToggle);
           document.getElementById("meThemeBtn").addEventListener("click", handleThemeToggle);
 
-          /* 习惯弹窗交互与回车提交 */
+          /* 习惯弹窗交互 */
           document.getElementById("cancelModalBtn").addEventListener("click", () => this.closeHabitModal());
           this.els.habitModal.addEventListener("click", (e) => {
             if (e.target === this.els.habitModal) this.closeHabitModal();
@@ -1801,30 +2397,32 @@
           });
           this.els.deleteHabitBtn.addEventListener("click", () => this.deleteEditingHabit());
 
-          /* 日记自动增高与快捷提交 */
+          /* 日记输入交互 */
           this.els.journalInput.addEventListener("input", () => this.autoGrowTextarea(this.els.journalInput));
           this.els.journalInput.addEventListener("keydown", (e) => {
             if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
               e.preventDefault();
               this.saveJournalEntry();
+            } else if (e.key === "Escape") {
+              e.preventDefault();
+              this.cancelEditJournal();
             }
+          });
+
+          this.els.journalHint.addEventListener("click", () => {
+            if (this.editingJournalId) this.cancelEditJournal();
           });
           document.getElementById("saveJournalBtn").addEventListener("click", () => this.saveJournalEntry());
 
-          /* 底部三段式导航：rAF 帧同步跟手 + 连续橡皮筋阻尼 + 速度吸附（适配 90Hz/120Hz 高刷） */
+          /* 底部三段式导航 */
           this.els.tabBar.querySelectorAll(".tab-btn").forEach((btn) => {
             btn.addEventListener("click", () => {
               this.switchTab(Number(btn.dataset.index || 0), true);
             });
           });
 
-          let dragStartX = 0;
-          let dragStartY = 0;
-          let dragStartTime = 0;
-          let isDraggingTab = false;
-          let tabWidth = 0;
-          let pendingPercent = null;
-          let dragRafId = null;
+          let dragStartX = 0, dragStartY = 0, dragStartTime = 0;
+          let isDraggingTab = false, tabWidth = 0, pendingPercent = null, dragRafId = null;
 
           const flushSliderFrame = () => {
             dragRafId = null;
@@ -1855,9 +2453,7 @@
               const basePercent = this.currentTabIndex * 100;
               const rawPercent = basePercent + (dx / tabWidth) * 100;
               pendingPercent = Motion.rubberBand(rawPercent, 0, 200, 0.22);
-              if (!dragRafId) {
-                dragRafId = requestAnimationFrame(flushSliderFrame);
-              }
+              if (!dragRafId) dragRafId = requestAnimationFrame(flushSliderFrame);
             }
           }, { passive: true });
 
@@ -1871,7 +2467,6 @@
             const dx = endX - dragStartX;
             const elapsed = Math.max(12, performance.now() - dragStartTime);
             const velocity = dx / elapsed;
-
             const projectedSteps = (dx + velocity * 105) / tabWidth;
             const targetIndex = Math.round(this.currentTabIndex + projectedSteps);
             isDraggingTab = false;
@@ -1880,8 +2475,7 @@
           };
 
           this.els.tabBar.addEventListener("touchend", (e) => {
-            const endX = e.changedTouches[0]?.clientX ?? dragStartX;
-            finishTabDrag(endX);
+            finishTabDrag(e.changedTouches[0]?.clientX ?? dragStartX);
           });
 
           this.els.tabBar.addEventListener("touchcancel", () => {
@@ -1897,14 +2491,22 @@
           });
 
           /* 主内容区轻扫切换 Tab */
-          let swipeStartX = 0;
-          let swipeStartY = 0;
-          let swipeStartTime = 0;
+          let swipeStartX = 0, swipeStartY = 0, swipeStartTime = 0;
           this.els.scrollArea.addEventListener("touchstart", (e) => {
             if (e.touches.length !== 1) return;
             swipeStartX = e.touches[0].clientX;
             swipeStartY = e.touches[0].clientY;
             swipeStartTime = performance.now();
+          }, { passive: true });
+
+          this.els.scrollArea.addEventListener("touchmove", (e) => {
+            if (e.touches.length !== 1) return;
+            const sel = window.getSelection();
+            if (sel && !sel.isCollapsed) {
+              const dx = Math.abs(e.touches[0].clientX - swipeStartX);
+              const dy = Math.abs(e.touches[0].clientY - swipeStartY);
+              if (dx > 8 || dy > 8) sel.removeAllRanges();
+            }
           }, { passive: true });
 
           this.els.scrollArea.addEventListener("touchend", (e) => {
@@ -1932,7 +2534,7 @@
             const url = URL.createObjectURL(blob);
             const a = document.createElement("a");
             a.href = url;
-            a.download = `blank-v0.6.1-backup-${this.cachedDateCtx.todayKey}.json`;
+            a.download = `blank-v0.7.0-backup-${this.cachedDateCtx.todayKey}.json`;
             a.click();
             URL.revokeObjectURL(url);
             Haptics.tap();
@@ -1952,34 +2554,31 @@
             }
           });
           document.getElementById("confirmResetBtn").addEventListener("click", () => {
-            Store.state = {
-              theme: Store.state.theme,
-              habits: [],
-              journals: []
-            };
+            Store.state = { theme: Store.state.theme, habits: [], journals: [] };
             Store.save();
             this.renderHabits(false);
             this.renderJournals(false);
+            if (this.isGlobalHeatmapOpen) this.renderGlobalHeatmap();
             this.els.confirmResetModal.classList.remove("open");
             Haptics.soft();
             this.showToast("已清空全部本地数据");
           });
 
-          /* 后台切回前台时检测是否跨午夜 */
+          /* 跨午夜检测 */
           document.addEventListener("visibilitychange", () => {
             if (document.visibilityState === "visible") {
               const latestKey = DateUtils.formatKey(new Date());
               if (latestKey !== this.cachedDateCtx.todayKey) {
                 this.syncDateHeader();
                 this.renderHabits(false);
+                if (this.isGlobalHeatmapOpen) this.renderGlobalHeatmap();
               }
             }
           });
         }
       };
 
-
-      /* 6. 单文件零依赖 PWA 引擎（自适应图标 + 动态 Manifest + 离线缓存 + 主屏幕安装） */
+      /* 6. 单文件 PWA 图标与 Manifest 引擎 */
       const PWA = {
         deferredPrompt: null,
 
@@ -1990,11 +2589,9 @@
           const ctx = canvas.getContext("2d");
           if (!ctx) return "";
 
-          // 温润宣纸底色
           ctx.fillStyle = "#F7F5F0";
           ctx.fillRect(0, 0, size, size);
 
-          // 细微边框框线
           const inset = size * 0.08;
           ctx.strokeStyle = "rgba(35, 34, 32, 0.12)";
           ctx.lineWidth = Math.max(1.5, size * 0.008);
@@ -2012,32 +2609,18 @@
           ctx.closePath();
           ctx.stroke();
 
-          // BLANCRAFT 品牌几何星芒徽记（青苔绿点缀）
-          const cx = size * 0.5;
-          const cy = size * 0.5;
-          const rOuter = size * 0.25;
-          const rInner = size * 0.072;
+          const cx = size * 0.5, cy = size * 0.5;
+          const rOuter = size * 0.25, rInner = size * 0.072;
           ctx.strokeStyle = "#5D7A67";
           ctx.lineWidth = Math.max(2.5, size * 0.024);
           ctx.lineCap = "round";
           ctx.lineJoin = "round";
 
           ctx.beginPath();
-          ctx.moveTo(cx, cy - rOuter);
-          ctx.lineTo(cx + rInner, cy - rInner);
-          ctx.lineTo(cx + rOuter, cy - rInner);
-
-          ctx.moveTo(cx + rOuter, cy);
-          ctx.lineTo(cx + rInner, cy + rInner);
-          ctx.lineTo(cx + rInner, cy + rOuter);
-
-          ctx.moveTo(cx, cy + rOuter);
-          ctx.lineTo(cx - rInner, cy + rInner);
-          ctx.lineTo(cx - rOuter, cy + rInner);
-
-          ctx.moveTo(cx - rOuter, cy);
-          ctx.lineTo(cx - rInner, cy - rInner);
-          ctx.lineTo(cx - rInner, cy - rOuter);
+          ctx.moveTo(cx, cy - rOuter); ctx.lineTo(cx + rInner, cy - rInner); ctx.lineTo(cx + rOuter, cy - rInner);
+          ctx.moveTo(cx + rOuter, cy); ctx.lineTo(cx + rInner, cy + rInner); ctx.lineTo(cx + rInner, cy + rOuter);
+          ctx.moveTo(cx, cy + rOuter); ctx.lineTo(cx - rInner, cy + rInner); ctx.lineTo(cx - rOuter, cy + rInner);
+          ctx.moveTo(cx - rOuter, cy); ctx.lineTo(cx - rInner, cy - rInner); ctx.lineTo(cx - rInner, cy - rOuter);
           ctx.stroke();
 
           return canvas.toDataURL("image/png");
@@ -2047,7 +2630,6 @@
           try {
             const icon192 = this.generateAppIconDataUrl(192);
             const icon512 = this.generateAppIconDataUrl(512);
-
             const appleLink = document.getElementById("appleTouchIconLink");
             const favLink = document.getElementById("faviconLink");
             if (appleLink && icon192) appleLink.href = icon192;
@@ -2057,7 +2639,7 @@
             const manifest = {
               name: "留白 Blank — 极简日常与日记",
               short_name: "留白",
-              description: "克制安静的习惯节律与随手日记，支持完全离线使用。",
+              description: "克制安静的习惯节律与随手日记。",
               start_url: startUrl,
               scope: "./",
               display: "standalone",
@@ -2071,75 +2653,23 @@
             };
 
             const blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
-            const manifestUrl = URL.createObjectURL(blob);
             const manifestLink = document.getElementById("pwaManifestLink");
-            if (manifestLink) manifestLink.href = manifestUrl;
-          } catch {
-            // 降级静默处理
-          }
-        },
-
-        registerOfflineWorker() {
-          const statusDesc = document.getElementById("pwaStatusDesc");
-          const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
-          if (isStandalone && statusDesc) {
-            statusDesc.textContent = "已作为独立全屏应用运行 · 离线就绪";
-          }
-
-          if (!("serviceWorker" in navigator)) return;
-          if (window.location.protocol !== "https:" && window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1") {
-            return;
-          }
-
-          const swCode = `
-            const CACHE_NAME = "blank-pwa-v0.6.1";
-            self.addEventListener("install", (event) => {
-              self.skipWaiting();
-              event.waitUntil(
-                caches.open(CACHE_NAME).then((cache) => cache.addAll([self.location.href]).catch(() => {}))
-              );
-            });
-            self.addEventListener("activate", (event) => {
-              event.waitUntil(
-                caches.keys().then((keys) =>
-                  Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-                ).then(() => self.clients.claim())
-              );
-            });
-            self.addEventListener("fetch", (event) => {
-              if (event.request.method !== "GET") return;
-              event.respondWith(
-                caches.match(event.request).then((cached) => {
-                  const networkFetch = fetch(event.request).then((res) => {
-                    if (res && res.status === 200) {
-                      const copy = res.clone();
-                      caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-                    }
-                    return res;
-                  }).catch(() => cached);
-                  return cached || networkFetch;
-                })
-              );
-            });
-          `;
-
-          try {
-            const swBlob = new Blob([swCode], { type: "application/javascript" });
-            const swUrl = URL.createObjectURL(swBlob);
-            navigator.serviceWorker.register(swUrl).then(() => {
-              if (statusDesc && !isStandalone) {
-                statusDesc.textContent = "离线缓存已就绪 · 支持添加到主屏幕";
-              }
-            }).catch(() => {});
-          } catch {
-            // 某些严格沙盒或 file:// 协议下静默跳过
-          }
+            if (manifestLink) manifestLink.href = URL.createObjectURL(blob);
+          } catch {}
         },
 
         bindInstallUI() {
           const installBtn = document.getElementById("installPwaBtn");
           const guideModal = document.getElementById("pwaGuideModal");
           const closeGuideBtn = document.getElementById("closePwaGuideBtn");
+          const statusDesc = document.getElementById("pwaStatusDesc");
+
+          const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+          if (isStandalone && statusDesc) {
+            statusDesc.textContent = "已作为独立全屏应用运行 · 数据本地安全存储";
+          } else if (window.location.protocol === "file:" && statusDesc) {
+            statusDesc.textContent = "本地文件模式 · 部署至 HTTPS 后可完整安装";
+          }
 
           window.addEventListener("beforeinstallprompt", (e) => {
             e.preventDefault();
@@ -2150,8 +2680,6 @@
           window.addEventListener("appinstalled", () => {
             this.deferredPrompt = null;
             if (installBtn) installBtn.textContent = "已安装";
-            const statusDesc = document.getElementById("pwaStatusDesc");
-            if (statusDesc) statusDesc.textContent = "已安装到主屏幕 · 离线就绪";
             UI.showToast("已安装到主屏幕");
           });
 
@@ -2160,10 +2688,8 @@
               Haptics.tap();
               if (this.deferredPrompt) {
                 this.deferredPrompt.prompt();
-                const { outcome } = await this.deferredPrompt.userChoice;
-                if (outcome === "accepted") {
-                  this.deferredPrompt = null;
-                }
+                await this.deferredPrompt.userChoice;
+                this.deferredPrompt = null;
               } else if (guideModal) {
                 guideModal.classList.add("open");
               }
@@ -2180,15 +2706,14 @@
 
         init() {
           this.injectIconsAndManifest();
-          this.registerOfflineWorker();
           this.bindInstallUI();
         }
       };
 
       function bootApp() {
-        try { Store.init(); } catch (_) {}
-        try { UI.init(); } catch (_) {}
-        try { PWA.init(); } catch (_) {}
+        try { Store.init(); } catch {}
+        try { UI.init(); } catch {}
+        try { PWA.init(); } catch {}
       }
       if (document.readyState === "loading") {
         window.addEventListener("DOMContentLoaded", bootApp, { once: true });
